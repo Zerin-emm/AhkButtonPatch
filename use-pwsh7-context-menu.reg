@@ -1,0 +1,10 @@
+Windows Registry Editor Version 5.00
+
+; Optional: make the .ps1 right-click "Run with PowerShell" menu use
+; PowerShell 7 and keep the console window open (-NoExit).
+; If pwsh.exe is not on PATH, replace it with the full path and double
+; every backslash, e.g. "D:\\Tools\\PowerShell\\pwsh.exe".
+; Undo: import use-pwsh7-context-menu-undo.reg
+
+[HKEY_CURRENT_USER\Software\Classes\Microsoft.PowerShellScript.1\Shell\0\Command]
+@="\"pwsh.exe\" -NoExit -NoProfile -ExecutionPolicy Bypass -File \"%1\""

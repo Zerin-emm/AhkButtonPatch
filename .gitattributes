@@ -1,0 +1,10 @@
+# Keep text files LF on every platform: the .patch context lines must stay LF
+# to match the LF sources that build.ps1 extracts from the upstream zip.
+* text=auto eol=lf
+
+# Binary assets: never touch.
+*.png binary
+*.ico binary
+*.exe binary
+*.bin binary
+*.chm binary

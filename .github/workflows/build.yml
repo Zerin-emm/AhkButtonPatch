@@ -1,0 +1,134 @@
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "upstream tag (empty = auto-discover latest stable vX.Y.Z)"
+        required: false
+        type: string
+  schedule:
+    # 00:30 UTC = 08:30 Beijing; daily auto-check of upstream, publish if new tag.
+    - cron: "30 0 * * *"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  # Never let two runs publish at once; do not kill a running build.
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: AutoHotkey/AutoHotkey
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      version: ${{ steps.pick.outputs.version }}
+      exists: ${{ steps.pick.outputs.exists }}
+    steps:
+      - name: Resolve upstream tag
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUESTED: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag="$REQUESTED"
+          if [ "$EVENT" = "push" ]; then tag="$REF_NAME"; fi
+          if [ -z "$tag" ]; then
+            tag="$(gh api "repos/${UPSTREAM_REPO}/releases?per_page=15" \
+              --jq '[.[] | select(.prerelease == false) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].tag_name')"
+          fi
+          if [ -z "$tag" ] || [ "$tag" = "null" ]; then
+            echo "No suitable upstream tag found" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Tag must be vX.Y.Z, got: $tag" >&2
+            exit 1
+          fi
+          # Skip the expensive build when this tag is already published.
+          exists=false
+          if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            exists=true
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+          echo "resolved: $tag (version $version, exists=$exists)"
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.exists == 'false'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Build patched AutoHotkey (x64 + x32)
+        shell: pwsh
+        run: ./scripts/build.ps1 -Tag "${{ needs.resolve.outputs.tag }}"
+
+      - name: Verify button rendering against baseline (x64 + x32)
+        shell: pwsh
+        run: |
+          ./scripts/verify.ps1 -ExePath out/AutoHotkey64.exe
+          ./scripts/verify.ps1 -ExePath out/AutoHotkey32.exe
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build both patch installers
+        shell: pwsh
+        run: ./scripts/build-installer.ps1 -Version "${{ needs.resolve.outputs.version }}"
+
+      - name: Stage fixed-name release assets (no version suffix)
+        shell: pwsh
+        run: |
+          $v = "${{ needs.resolve.outputs.version }}"
+          Copy-Item "out/AutoHotkey-$v-patched-x32-x64-setup.exe" 'out/AutoHotkey-patch-setup.exe'
+          Copy-Item "out/AutoHotkey-$v-patched-x86-setup.exe"      'out/AutoHotkey-patch-x86-setup.exe'
+          $assets = @('AutoHotkey64.exe','AutoHotkey32.exe',
+                      'AutoHotkey-patch-setup.exe','AutoHotkey-patch-x86-setup.exe')
+          $lines = foreach ($a in $assets) {
+            "$((Get-FileHash "out/$a" -Algorithm SHA256).Hash)  $a"
+          }
+          $lines | Set-Content 'out/sha256.txt' -Encoding ascii
+
+      - name: Create release with no notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          gh release create "${{ needs.resolve.outputs.tag }}" `
+            --repo "${{ github.repository }}" `
+            --title "${{ needs.resolve.outputs.tag }}" `
+            --notes "" `
+            --latest `
+            out/AutoHotkey64.exe `
+            out/AutoHotkey32.exe `
+            out/AutoHotkey-patch-setup.exe `
+            out/AutoHotkey-patch-x86-setup.exe `
+            out/sha256.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoHotkey-patched-${{ needs.resolve.outputs.tag }}
+          path: |
+            out/AutoHotkey64.exe
+            out/AutoHotkey32.exe
+            out/AutoHotkey-patch-setup.exe
+            out/AutoHotkey-patch-x86-setup.exe
+            out/sha256.txt

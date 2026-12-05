@@ -1,0 +1,31 @@
+diff --git a/source/script_gui.cpp b/source/script_gui.cpp
+index 9af1010..8331b04 100644
+--- a/source/script_gui.cpp
++++ b/source/script_gui.cpp
+@@ -8818,6 +8818,18 @@ LRESULT CALLBACK GuiWindowProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lPara
+ 		SetBkColor((HDC)wParam, pgui->mBackgroundColorWin);
+ 		return (LRESULT)pgui->mBackgroundBrushWin;
+ 
++	case WM_CTLCOLORBTN:
++		// With visual styles, a themed push button paints rounded corners over a rectangle
++		// filled with the brush returned by WM_CTLCOLORBTN (COLOR_BTNFACE if unhandled).
++		// Return the Gui background so that rectangle blends in, as it does on standard
++		// dialogs and property sheets.
++		if (   !(pgui = GuiType::FindGui(hWnd))   )
++			break;
++		if (!pgui->mBackgroundBrushWin) // Let default proc handle it.
++			break;
++		SetBkColor((HDC)wParam, pgui->mBackgroundColorWin);
++		return (LRESULT)pgui->mBackgroundBrushWin;
++
+ 	// It seems that scrollbars belong to controls (such as Edit and ListBox) do not send us
+ 	// WM_CTLCOLORSCROLLBAR (unlike the static messages we receive for radio and checkbox).
+ 	// Therefore, this section is commented out since it has no effect (it might be useful
+@@ -8839,7 +8851,6 @@ LRESULT CALLBACK GuiWindowProc(HWND hWnd, UINT iMsg, WPARAM wParam, LPARAM lPara
+ 	case WM_CTLCOLORSTATIC:
+ 	case WM_CTLCOLORLISTBOX:
+ 	case WM_CTLCOLOREDIT:
+-	case WM_CTLCOLORBTN:
+ 		// MSDN: Buttons with the BS_PUSHBUTTON, BS_DEFPUSHBUTTON, or BS_PUSHLIKE styles do not use the
+ 		// returned brush. Buttons with these styles are always drawn with the default system colors.
+ 		// This is because "drawing push buttons requires several different brushes-face, highlight and
