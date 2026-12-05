@@ -216,6 +216,11 @@ CI 在编译后对两个解释器各跑一次，失败即中止构建。
 | `-Tolerance` | 每通道容差，默认 `0` |
 | `-StrictFull` | 全图出现任何差异即失败 |
 | `-MaxReport` | 报错列出的不符点数量，默认 `20` |
+| `-WarnOnly` | 只打印报告并 `exit 0`，不阻断（CI 用） |
+
+> **CI 差异说明**：GitHub 托管 runner 没有交互桌面会话，按钮常按经典（非主题）样式绘制，
+> 主题圆角补丁在该环境不产生可见差异，因此 CI 用 `-WarnOnly` 只记录警告并上传渲染图
+> （artifact `verify-renders-<tag>`）；**严格门禁（不跑 `-WarnOnly`）以本地运行为准**。
 
 [tests/reference/button-stock.png](tests/reference/button-stock.png) 是**未打补丁**的对照图，
 用来人工确认差异；门禁自检可用官方 exe 跑 `verify.ps1`，应稳定报出上面的错误。

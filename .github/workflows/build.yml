@@ -82,8 +82,18 @@ jobs:
       - name: Verify button rendering against baseline (x64 + x32)
         shell: pwsh
         run: |
-          ./scripts/verify.ps1 -ExePath out/AutoHotkey64.exe
-          ./scripts/verify.ps1 -ExePath out/AutoHotkey32.exe
+          # Hosted runners have no interactive desktop; themed buttons may render
+          # classic there, so mismatch is a warning. Strict gating runs locally.
+          ./scripts/verify.ps1 -ExePath out/AutoHotkey64.exe -WarnOnly
+          ./scripts/verify.ps1 -ExePath out/AutoHotkey32.exe -WarnOnly
+
+      - name: Upload verification renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-renders-${{ needs.resolve.outputs.tag }}
+          path: out/verify/*.png
+          if-no-files-found: ignore
 
       - name: Install Inno Setup
         shell: pwsh
