@@ -1,5 +1,0 @@
-Windows Registry Editor Version 5.00
-
-; Restore the system default .ps1 right-click command.
-
-[-HKEY_CURRENT_USER\Software\Classes\Microsoft.PowerShellScript.1\Shell\0\Command]

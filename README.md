@@ -58,8 +58,7 @@ build-installer.cmd        :: 生成 patch 安装包
 
 > 资源管理器右键「使用 PowerShell 运行」调用的是 **Windows PowerShell 5.1** 且不带 `-NoExit`：
 > 脚本已兼容 5.1，能正常执行，但结束后窗口会自动关闭。
-> 想右键也保留窗口，可双击导入 `use-pwsh7-context-menu.reg`（把菜单指向 pwsh 7 + `-NoExit`），
-> 用 `use-pwsh7-context-menu-undo.reg` 撤销。
+> 需要保留输出窗口时，用上面的 `build.cmd` / `build-installer.cmd`（pwsh 7 + `-NoExit`）。
 
 产物（`out\`，已被 gitignore）：
 
@@ -112,7 +111,6 @@ docs/button-comparison.png                  README 用的补丁前后对比图
 installer/patch.iss                         Inno 脚本（中文、跳过目录页、备份原文件）
 installer/ChineseSimplified.isl             简体中文语言文件
 installer/payload/                          打包输入（忽略）
-use-pwsh7-context-menu*.reg                 可选：右键菜单改用 PowerShell 7 并保留窗口
 .github/workflows/build.yml                 每天 08:30 检测上游 → 编译 → 门禁 → 打包 → Release
 UPSTREAM.md                                 上游锚点与重锚步骤
 ```
